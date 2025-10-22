@@ -1,0 +1,77 @@
+<h1 class="text-center mb-3 text-primary">Select Business Type</h1>
+
+<div class="row justify-content-center mb-5">
+    <div class="col-sm-3"><a href="/">Go Back</a></div>
+</div>
+
+<form>
+    <div class="row" id="type-form">
+        {{range $TypeName,  $typeList := .Types}}
+            <h2 class="text-uppercase my-3">{{$TypeName}}</h2>
+            {{range $typeList}}
+                <div class="col-4">
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" value="{{.}}" id="{{.}}">
+                        <label class="form-check-label" for="{{.}}">
+                            {{.}}
+                        </label>
+                    </div>
+                </div><!-- Type column-->
+            {{end}}
+        {{end}}
+    </div>
+</form>
+
+{{define "footerScript"}}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Load saved checkbox values from cookie when page loads
+        loadCheckboxesFromCookie();
+        
+        // Add change event listener to all checkboxes
+        const checkboxes = document.querySelectorAll('.form-check-input');
+        checkboxes.forEach(checkbox => {
+            checkbox.addEventListener('change', updateCookie);
+        });
+    });
+    
+    // Function to update cookie with all selected checkbox values
+    function updateCookie() {
+        const checkboxes = document.querySelectorAll('.form-check-input:checked');
+        const selectedValues = Array.from(checkboxes).map(cb => cb.value);
+        
+        // Store values as JSON string in cookie
+        document.cookie = "selectedTypes=" + JSON.stringify(selectedValues) + "; path=/; max-age=86400"; // Expires in 1 day
+        console.log("Cookie updated with selected types:", selectedValues);
+    }
+    
+    // Function to load checkbox values from cookie
+    function loadCheckboxesFromCookie() {
+        const cookies = document.cookie.split(';');
+        let selectedTypes = [];
+        
+        // Find the selectedTypes cookie
+        for (let cookie of cookies) {
+            const [name, value] = cookie.trim().split('=');
+            if (name === 'selectedTypes') {
+                try {
+                    selectedTypes = JSON.parse(value);
+                } catch (e) {
+                    console.error("Error parsing cookie value:", e);
+                }
+                break;
+            }
+        }
+        
+        // Check the boxes based on saved values
+        if (selectedTypes.length > 0) {
+            selectedTypes.forEach(type => {
+                const checkbox = document.getElementById(type);
+                if (checkbox) {
+                    checkbox.checked = true;
+                }
+            });
+        }
+    }
+</script>
+{{end}}
