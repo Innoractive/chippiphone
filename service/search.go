@@ -12,6 +12,7 @@ import (
 	"github.com/Innoractive/chippiphone/cache"
 	"github.com/Innoractive/chippiphone/entity"
 	"github.com/Innoractive/chippiphone/google"
+	"github.com/Innoractive/chippiphone/google/nearby"
 
 	"github.com/gofiber/fiber/v2/log"
 )
@@ -48,6 +49,7 @@ func (s *SearchService) Search(area string) ([]entity.Business, error) {
 		if err != nil {
 			return "", fmt.Errorf("unable to determine location of %v: %v", area, err)
 		}
+		log.Infof("Center location of %v is (%v, %v)", area, center.Lat, center.Lng)
 
 		// Add 8 points around center
 		ninePoints := GetSurroundingCoordinates(center.Lat, center.Lng, 1000)
@@ -85,7 +87,12 @@ func findBusinesses(coordinates []entity.Coordinate) ([]entity.Business, error) 
 	businesses := make(map[string]entity.Business)
 
 	for _, coordinate := range coordinates {
-		places, err := google.Nearby(coordinate.Lat, coordinate.Lng, os.Getenv("GOOGLE_API_KEY"))
+		log.Infof("Searching nearby (%v, %v)", coordinate.Lat, coordinate.Lng)
+
+		places, err := google.Nearby(
+			nearby.ParamApiKey(os.Getenv("GOOGLE_API_KEY")),
+			nearby.ParamLatLng(coordinate.Lat, coordinate.Lng),
+		)
 		if err != nil {
 			return nil, fmt.Errorf("unable to search nearby (%v, %v): %v", coordinate.Lat, coordinate.Lng, err)
 		}

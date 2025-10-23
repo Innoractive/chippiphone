@@ -16,35 +16,41 @@ import (
 	"github.com/gofiber/fiber/v2/log"
 )
 
-// Search for F&B within 500m radius of a given position.
-// Uses [Nearby Search API](https://bit.ly/4hblK6t).
-func Nearby(latitude float64, longitude float64, apiKey string) ([]nearby.Place, error) {
-	// Ref: https://bit.ly/4hN95rH
-	requestTemplate := `{
-  "includedTypes": ["cafe", "cafeteria", "coffee_shop", "hamburger_restaurant", "ice_cream_shop", "juice_shop", "tea_house", "restaurant"],
-  "maxResultCount": %d,
-  "locationRestriction": {
-    "circle": {
-      "center": {
-        "latitude": %f,
-        "longitude": %f},
-      "radius": %f
-    }
-  }
-}`
-	// Specifies the maximum number of place results to return. Must be between 1 and 20 (default) inclusive.
-	maxResultCount := 20
-	// Radius in meters
-	radius := 500.0
-	requestBody := fmt.Sprintf(requestTemplate, maxResultCount, latitude, longitude, radius)
-	req, err := http.NewRequest(http.MethodPost, "https://places.googleapis.com/v1/places:searchNearby", bytes.NewBuffer([]byte(requestBody)))
+func Nearby(params ...nearby.Param) ([]nearby.Place, error) {
+	// Prepare parameters
+	nearbyParams := nearby.NearbyParameters{
+		ApiKey:         "",
+		MaxResultCount: 20,
+		IncludedTypes:  []string{},
+		LocationRestriction: nearby.LocationRestriction{
+			Circle: nearby.Circle{
+				Center: nearby.Center{
+					Latitude:  3.1385026,
+					Longitude: 101.604416,
+				},
+				Radius: 500.0,
+			},
+		},
+	}
+	for _, param := range params {
+		param(&nearbyParams)
+	}
+
+	// Prepare API Request
+	jsonPayload, err := json.Marshal(nearbyParams)
+	if err != nil {
+		log.Errorf("Error marshaling NearbyParameters: %v", err)
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, "https://places.googleapis.com/v1/places:searchNearby", bytes.NewBuffer(jsonPayload))
 	if err != nil {
 		log.Errorf("Error making Nearby request: %v", err)
 		return nil, err
 	}
 
 	req.Header.Add("Content-Type", "application/json")
-	req.Header.Add("X-Goog-Api-Key", apiKey)
+	req.Header.Add("X-Goog-Api-Key", nearbyParams.ApiKey)
 	// Ref: https://bit.ly/41kE7QA
 	req.Header.Add("X-Goog-FieldMask", "places.displayName,places.formattedAddress,places.id,places.location,places.internationalPhoneNumber,places.googleMapsUri")
 
@@ -52,6 +58,7 @@ func Nearby(latitude float64, longitude float64, apiKey string) ([]nearby.Place,
 	client := &http.Client{
 		Timeout: 10 * time.Second,
 	}
+
 	resp, err := client.Do(req)
 	if err != nil {
 		log.Errorf("Error sending Nearby request: %v", err)
@@ -71,6 +78,9 @@ func Nearby(latitude float64, longitude float64, apiKey string) ([]nearby.Place,
 	if err != nil {
 		log.Errorf("Failed to unmarshal Nearby JSON: %v", err)
 		return nil, err
+	}
+	if len(nearbyResponse.Places) == 0 {
+		log.Warnf("No business found for %v, %v", nearbyParams.LocationRestriction.Circle.Center.Latitude, nearbyParams.LocationRestriction.Circle.Center.Longitude)
 	}
 
 	return nearbyResponse.Places, nil
