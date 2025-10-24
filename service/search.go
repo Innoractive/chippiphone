@@ -1,6 +1,7 @@
 package service
 
 import (
+	"crypto/sha1"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -22,7 +23,7 @@ type SearchService struct{}
 // Search for restaurants within a given area.
 // - `area` - Address in staring. Stating of state/city is recommended. E.g. "mount austin, johor bahru"
 // Result will be cached for 24 hours.
-func (s *SearchService) Search(area string) ([]entity.Business, error) {
+func (s *SearchService) Search(area string, businessTypes []string) ([]entity.Business, error) {
 	/* Steps:
 	- Normalize `area` string
 	- Return cached result if available
@@ -41,7 +42,8 @@ func (s *SearchService) Search(area string) ([]entity.Business, error) {
 
 	var businesses []entity.Business
 	cache := cache.New()
-	jsonString, err := cache.CachedGet(area, func() (string, error) {
+	cacheKey := genCacheKey(area, businessTypes)
+	jsonString, err := cache.CachedGet(cacheKey, func() (string, error) {
 		log.Infof("Creating cache for area: %v", area)
 
 		// Resolve area to lat/lon
@@ -59,7 +61,7 @@ func (s *SearchService) Search(area string) ([]entity.Business, error) {
 		})
 
 		// Find businesses
-		businesses, err = findBusinesses(ninePoints)
+		businesses, err = findBusinesses(ninePoints, businessTypes)
 		if err != nil {
 			return "", err
 		}
@@ -79,10 +81,23 @@ func (s *SearchService) Search(area string) ([]entity.Business, error) {
 	return businesses, err
 }
 
+// Combine area and business types into an unique hash
+// - `area` - Address in staring. Stating of state/city is recommended. E.g. "mount austin, johor bahru"
+// - `businessTypes` - Array of business types. E.g. ["cafe", "cafeteria", "coffee_shop"]
+// Return:
+// - Hexadecimal string.
+func genCacheKey(area string, businessTypes []string) string {
+	plaintext := fmt.Sprintf("%v:%v", area, strings.Join(businessTypes, ","))
+	hasher := sha1.New()
+	hasher.Write([]byte(plaintext))
+
+	return fmt.Sprintf("%x", hasher.Sum(nil))
+}
+
 // Find businesses at each coordinate. Due to search radius, there might be duplicates.
 // Return deduplicated list of businesses.
 // - `coordinates` - Array of coordinates to search.
-func findBusinesses(coordinates []entity.Coordinate) ([]entity.Business, error) {
+func findBusinesses(coordinates []entity.Coordinate, businessTypes []string) ([]entity.Business, error) {
 	// Key: nearby.Place.Id
 	businesses := make(map[string]entity.Business)
 
@@ -92,6 +107,7 @@ func findBusinesses(coordinates []entity.Coordinate) ([]entity.Business, error) 
 		places, err := google.Nearby(
 			nearby.ParamApiKey(os.Getenv("GOOGLE_API_KEY")),
 			nearby.ParamLatLng(coordinate.Lat, coordinate.Lng),
+			nearby.ParamIncludedTypes(businessTypes),
 		)
 		if err != nil {
 			return nil, fmt.Errorf("unable to search nearby (%v, %v): %v", coordinate.Lat, coordinate.Lng, err)

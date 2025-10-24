@@ -41,7 +41,7 @@
         const selectedValues = Array.from(checkboxes).map(cb => cb.value);
         
         // Store values as JSON string in cookie
-        document.cookie = "selectedTypes=" + JSON.stringify(selectedValues) + "; path=/; max-age=31536000"; // Expires in 1 year
+        document.cookie = "selected_types=" + JSON.stringify(selectedValues) + "; path=/; max-age=31536000"; // Expires in 1 year
         console.log("Cookie updated with selected types:", selectedValues);
     }
     
@@ -53,7 +53,7 @@
         // Find the selectedTypes cookie
         for (let cookie of cookies) {
             const [name, value] = cookie.trim().split('=');
-            if (name === 'selectedTypes') {
+            if (name === 'selected_types') {
                 try {
                     selectedTypes = JSON.parse(value);
                 } catch (e) {
