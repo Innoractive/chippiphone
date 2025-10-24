@@ -34,16 +34,16 @@ func main() {
 	app.Static("/", dir+"/public")
 
 	// Landing page
-	mainHandler := handler.MainHandler{}
-	app.Get("/", mainHandler.Index)
+	app.Get("/", handler.MainHandler)
 
 	// Execute search
-	searchHandler := handler.SearchHandler{}
-	app.Get("/search", searchHandler.Index)
+	app.Get("/search", handler.SearchHandler)
+
+	// Download search result
+	app.Get("/download/:area<minLen(8)>", handler.DownloadHandler)
 
 	// Configure place types
-	typeHandler := handler.TypeHandler{}
-	app.Get("/type", typeHandler.Index)
+	app.Get("/type", handler.TypeHandler)
 
 	app.Listen(os.Getenv("SERVER_HOST") + ":" + os.Getenv("SERVER_PORT"))
 }

@@ -5,11 +5,8 @@ import (
 	"github.com/gofiber/fiber/v2"
 )
 
-type TypeHandler struct{}
-
-// Configure place types
-func (h *TypeHandler) Index(c *fiber.Ctx) error {
-	// TODO
+// Configure business types, selected types are passed in cookie.
+func TypeHandler(c *fiber.Ctx) error {
 	return c.Render("type", fiber.Map{
 		"Types": places.Types,
 	}, "_layout")
